@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>自动世界杯预测器</title>
+  <script src="predictor_data.js"></script>
+  <style>
+    :root {
+      --bg: #eef3f1;
+      --panel: #fff;
+      --ink: #16202c;
+      --muted: #607084;
+      --line: #dce4ee;
+      --red: #c5272d;
+      --green: #087a63;
+      --blue: #1956a6;
+      --gold: #d6a23a;
+      --pitch: #0f714f;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background:
+        linear-gradient(90deg, rgba(255,255,255,.06) 49%, rgba(255,255,255,.12) 50%, rgba(255,255,255,.06) 51%) center top / 120px 120px,
+        linear-gradient(180deg, #e9f1ee 0%, #f7f8fb 46%, #eef3f1 100%);
+      color: var(--ink);
+      font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif;
+    }
+    header {
+      position: relative;
+      overflow: hidden;
+      background:
+        linear-gradient(135deg, rgba(7,108,75,.92), rgba(16,32,50,.96) 54%, rgba(171,30,44,.94)),
+        repeating-linear-gradient(90deg, rgba(255,255,255,.08) 0 1px, transparent 1px 58px);
+      color: white;
+      padding: 26px 22px 24px;
+      border-bottom: 4px solid var(--gold);
+    }
+    header::after {
+      content: "";
+      position: absolute;
+      right: 22px;
+      bottom: -34px;
+      width: 118px;
+      height: 118px;
+      border: 4px solid rgba(255,255,255,.35);
+      border-radius: 50%;
+      box-shadow: inset 0 0 0 2px rgba(255,255,255,.16);
+    }
+    h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: 0; }
+    header p { margin: 0; color: #e5edf0; font-size: 14px; }
+    main { max-width: 1160px; margin: 0 auto; padding: 16px; display: grid; gap: 14px; }
+    section {
+      background: rgba(255,255,255,.96);
+      border: 1px solid rgba(26,62,84,.14);
+      border-radius: 8px;
+      padding: 14px;
+      box-shadow: 0 10px 26px rgba(22,32,44,.08);
+    }
+    h2 { margin: 0 0 12px; font-size: 18px; }
+    h3 { margin: 16px 0 8px; font-size: 15px; color: #234c3d; }
+    select {
+      width: 100%;
+      min-height: 44px;
+      padding: 8px 10px;
+      border: 1px solid #bdcad6;
+      border-radius: 6px;
+      font: inherit;
+      background: white;
+    }
+    .meta { color: var(--muted); font-size: 13px; line-height: 1.55; }
+    .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+    .card {
+      border: 1px solid #d7e2e9;
+      border-top: 3px solid var(--gold);
+      border-radius: 8px;
+      padding: 12px;
+      background: linear-gradient(180deg, #ffffff 0%, #f9fbfc 100%);
+    }
+    .card span { display: block; color: var(--muted); font-size: 12px; }
+    .card b { display: block; margin-top: 6px; font-size: 22px; }
+    .good { color: var(--green); }
+    .red { color: var(--red); }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 8px 9px; border-bottom: 1px solid var(--line); text-align: left; }
+    th { background: #f5f8f7; color: #506274; }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .pill { display: inline-block; border-radius: 999px; padding: 3px 8px; font-size: 12px; font-weight: 700; background: #edf4ff; color: var(--blue); }
+    .match-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 10px;
+      margin-bottom: 10px;
+    }
+    .match-title h2 { margin: 0; }
+    .badge {
+      background: #10263a;
+      color: #fff;
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    details { margin-top: 12px; border: 1px solid var(--line); background: #fbfcfe; border-radius: 8px; padding: 10px 12px; }
+    summary { cursor: pointer; font-weight: 700; }
+    .empty { padding: 20px; color: var(--muted); text-align: center; }
+    @media (max-width: 900px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 760px) { .grid, .two { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>自动世界杯预测器</h1>
+    <p>只显示第二天比赛；赔率、盘口、积分和模型参数自动抓取并隐藏。</p>
+  </header>
+  <main>
+    <section>
+      <h2>选择比赛</h2>
+      <select id="matchSelect"></select>
+      <p class="meta" id="meta"></p>
+    </section>
+
+    <section id="result"></section>
+  </main>
+
+  <script>
+    const data = window.PREDICTOR_DATA || { matches: [] };
+    const fmt = p => (Number(p || 0) * 100).toFixed(1) + "%";
+    const pct = p => (Number(p || 0) * 100).toFixed(2) + "%";
+
+    function init() {
+      const select = document.getElementById("matchSelect");
+      const meta = document.getElementById("meta");
+      meta.textContent = `比赛日期：${data.targetDate || "未更新"}｜数据更新时间：${data.generatedAt || "未更新"}｜来源：${data.source || "未更新"}`;
+      if (!data.matches || data.matches.length === 0) {
+        select.innerHTML = `<option>没有可用比赛，请先双击 run_auto_predictor.bat 更新</option>`;
+        document.getElementById("result").innerHTML = `<div class="empty">请先双击同目录下的 run_auto_predictor.bat，自动抓取第二天比赛数据。</div>`;
+        return;
+      }
+      select.innerHTML = data.matches.map((m, i) => `<option value="${i}">${m.kickoff}｜${teamName(m, "home")} vs ${teamName(m, "away")}</option>`).join("");
+      select.addEventListener("change", () => render(Number(select.value)));
+      render(0);
+    }
+
+    function render(i) {
+      const m = data.matches[i];
+      const homeName = teamName(m, "home");
+      const awayName = teamName(m, "away");
+      const wdlPick = m.wdl.home > m.wdl.away && m.wdl.home > m.wdl.draw ? `${homeName}方向`
+        : m.wdl.away > m.wdl.draw ? `${awayName}方向` : "平局方向";
+      const homeBucket = m.goalBuckets.home;
+      const awayBucket = m.goalBuckets.away;
+      const ko = m.kickoffPrediction || {};
+      document.getElementById("result").innerHTML = `
+        <div class="match-title">
+          <h2>${homeName} vs ${awayName}</h2>
+          <span class="badge">${m.groupZh || m.group || "世界杯"}</span>
+        </div>
+        <p class="meta">${m.kickoff}｜${m.venue || ""}</p>
+        <div class="grid">
+          <div class="card"><span>胜平负方向</span><b>${wdlPick}</b></div>
+          <div class="card"><span>比分两个</span><b class="good">${m.advice.scores.join(" / ")}</b></div>
+          <div class="card"><span>体彩总进球两个</span><b class="good">${m.advice.totals.join(" / ")}</b></div>
+          <div class="card"><span>亚盘大小球</span><b class="${m.asianTotal.pick === "大" ? "good" : "red"}">${m.advice.asian}</b></div>
+          <div class="card"><span>开球预测</span><b>${ko.pickZh || ko.pick || "低置信"}</b></div>
+        </div>
+        <p class="meta">开球置信度：${ko.confidence || "低"}。${ko.reason || "开球由赛前掷硬币决定，只能作弱参考。"}</p>
+
+        <h3>4场进球彩选择</h3>
+        <table>
+          <thead><tr><th>球队</th><th>0</th><th>1</th><th>2</th><th>3+</th><th>建议</th></tr></thead>
+          <tbody>
+            <tr><td>${homeName}</td><td>${fmt(homeBucket["0"])}</td><td>${fmt(homeBucket["1"])}</td><td>${fmt(homeBucket["2"])}</td><td>${fmt(homeBucket["3+"])}</td><td><span class="pill">${homeBucket.pick.join("、")}</span></td></tr>
+            <tr><td>${awayName}</td><td>${fmt(awayBucket["0"])}</td><td>${fmt(awayBucket["1"])}</td><td>${fmt(awayBucket["2"])}</td><td>${fmt(awayBucket["3+"])}</td><td><span class="pill">${awayBucket.pick.join("、")}</span></td></tr>
+          </tbody>
+        </table>
+
+        <div class="two">
+          <div>
+            <h3>比分概率</h3>
+            <table><thead><tr><th>比分</th><th>概率</th></tr></thead><tbody>
+              ${m.topScores.map(s => `<tr><td>${s.score}</td><td>${fmt(s.prob)}</td></tr>`).join("")}
+            </tbody></table>
+          </div>
+          <div>
+            <h3>总进球概率</h3>
+            <table><thead><tr><th>总进球</th><th>概率</th></tr></thead><tbody>
+              ${m.topTotals.map(t => `<tr><td>${t.total}</td><td>${fmt(t.prob)}</td></tr>`).join("")}
+            </tbody></table>
+          </div>
+        </div>
+
+        <details>
+          <summary>隐藏数据和模型参数</summary>
+          <table>
+            <tbody>
+              <tr><th>盘口</th><td>${m.market.details || ""}｜大小 ${m.market.line}｜大 ${m.market.overOdds}｜小 ${m.market.underOdds}</td></tr>
+              <tr><th>胜平负概率</th><td>主 ${pct(m.wdl.home)}｜平 ${pct(m.wdl.draw)}｜客 ${pct(m.wdl.away)}</td></tr>
+              <tr><th>λ</th><td>主 ${m.lambda.home.toFixed(2)}｜客 ${m.lambda.away.toFixed(2)}｜总 ${m.lambda.total.toFixed(2)}</td></tr>
+              <tr><th>积分</th><td>${homeName}: ${standText(m.standings.home)}｜${awayName}: ${standText(m.standings.away)}</td></tr>
+              <tr><th>盘口变化</th><td>${JSON.stringify(m.market.lineMove || {})}</td></tr>
+              <tr><th>开球分</th><td>主 ${Number(ko.homeScore || 0).toFixed(2)}｜客 ${Number(ko.awayScore || 0).toFixed(2)}</td></tr>
+            </tbody>
+          </table>
+        </details>
+      `;
+    }
+
+    function teamName(m, side) {
+      return side === "home" ? (m.homeZh || m.home) : (m.awayZh || m.away);
+    }
+
+    function standText(s) {
+      if (!s) return "无";
+      return `${s.points}分 GD${s.gd} GF${s.gf} GA${s.ga}`;
+    }
+
+    init();
+  </script>
+</body>
+</html>
